@@ -1,20 +1,18 @@
 const levels = [
-  {title:'Pust på’n', bpm:80, bars:24, action:'Blås', help:'Hør to tikk og blås på neste slag. En stor sky har tre tikk.', window:.17},
+  {title:'Pust på’n', bpm:80, bars:24, action:'Blås', help:'Følg damptråden. Blås når den ryker, ett slag etter siste tikk.', window:.17},
   {title:'Ost på rømmen', bpm:116, bars:32, action:'Fang', help:'Fang osten midt under klokka. Et ekstra skvikk betyr at osten glir et halvt slag lenger.', window:.13},
-  {title:'Værvarsel for månen', bpm:152, bars:40, action:'Slå inn', help:'Hør maskinens knepp. Gjenta rytmen fra slag to etter klar-signalet.', window:.045},
+  {title:'Værvarsel for månen', bpm:144, bars:28, action:'Slå inn', help:'Se maskinen slå. Når teknikeren løfter hånda, gjentar du rytmen på neste slag.', window:.095},
 ];
-const commands = {
-  Vind:[0,1], Lyn:[0,.25], Snø:[0,.5,1], Nordlys:[0,.5,1,1.25],
-};
-const finale = ['Vind','Snø','Vind','Snø','Lyn','Vind','Lyn','Nordlys',
-  'Vind','Snø','Lyn','Nordlys','Snø','Lyn','Vind','Nordlys','Lyn','Nordlys'];
+const commands = {Vind:[0], Snø:[0,1], Lyn:[0,.5]};
+const finale  = ['Vind','Vind','Snø','Snø','Lyn','Lyn',
+  'Vind','Snø','Lyn','Snø','Vind','Lyn'];
 
 function makeChart(index) {
-  if (index === 2) return finale.map((name, i) => {
-    const beat = (4 + 2*i)*4;
-    return {beat, name, cues:[0,.5,1,...commands[name].map(n => n+2),4],
-      notes:commands[name].map(n => n+5)};
-  });
+  if (index === 2) return finale.map((name, i) => ({
+    beat:(4 + 2*i)*4, name, demo:[0,2,4].includes(i),
+    cues:[...commands[name].map(n=>n+2),4],
+    notes:commands[name].map(n=>n+5),
+  }));
   if (index === 0) return [2,4,6,8,10,12,14,16,18,20,22,23].map(bar => {
     const large = [12,14,18,22].includes(bar);
     return {beat:bar*4, name:large?'Stor sky':'Liten sky', demo:bar===2 || bar===12,
@@ -66,21 +64,28 @@ function musicBeat(game, n) {
   const root = [130.81,110,98,116.54][measure%4];
   const play = (offset,...voice) => tone(game.output, when+offset*game.seconds,...voice);
   if (game.index===0) {
-    play(0,root*(step%2?2:1),.35,.11,'triangle');
-    play(.035,root*3,.22,.039);
-    if (step===2) play(0,185,.07,.043,'triangle',90);
-    if (step===1 && measure%2===1) play(.5,root*4,.27,.06);
+    const chord = [[130.81,164.81,196],[110,130.81,164.81],
+      [87.31,130.81,174.61],[98,146.83,196]][measure%4];
+    play(0,chord[0],.32,.075,'triangle');
+    chord.slice(1).forEach((pitch,i)=>play(.02+i*.035,pitch,.33,.037,'triangle'));
+    play(0,2250,.04,.015,'sine',1400);
+    if (measure%2===1 || measure<2) {
+      const melody = [[392,440,523.25,440],[329.63,392,440,0],
+        [349.23,392,440,523.25],[587.33,523.25,392,0]][measure%4][step];
+      if (melody) play(.07,melody,.39,.07);
+    }
   } else if (game.index===1) {
     play(0,step%2?170:105,.12,.13,'triangle',step%2?65:42);
     play(0,root*[.5,.75,1,.5][step],.19,.12,'triangle');
     play(.5,root*[2,2.5,3,2][step],.075,.045,'sawtooth');
     if (step===3 && (measure<12 || measure>=16)) play(.25,root*4,.13,.045,'triangle');
   } else {
-    const halftime = measure===18 || measure===19;
-    play(0,step===1 || step===3 ? 210:135,.13,.16,'triangle',45);
-    play(.5,1990,.04,.029,'square');
-    if (!halftime || step===0) play(0,root*[.5,1,.75,1][step],.17,.065,'sawtooth');
-    if (step===3 && measure%2===0) play(.5,root*4,.16,.05,'triangle');
+    play(0,step%2===0?145:245,.13,.15,'triangle',step%2===0?43:102);
+    play(.5,2300,.025,.025,'square');
+    play(0,root*[.5,.5,.75,1][step],.14,.068,'triangle');
+    if (measure<4 || (measure%2===1 && step>=2)) {
+      play(.22,[392,523.25,587.33,523.25][step],.16,.05,'triangle');
+    }
   }
 }
 
@@ -91,11 +96,11 @@ function addCues(game) {
   for (const phrase of game.chart) {
     phrase.cues.forEach((offset,i) => {
       const pitches = game.index===0 ? [990,990,1240] :
-        game.index===1 ? [490,820,1050] : [330,410,490,880,570,880,570];
+        game.index===1 ? [490,820,1050] : [690,540];
       const pitch = game.index===2 && offset===4 ? 1200 : pitches[i];
       event(phrase.beat+offset,pitch,.18,game.index===1 && !i?'sawtooth':'triangle');
     });
-    if (phrase.demo) phrase.notes.forEach(note => event(phrase.beat+note,360,.21));
+    if (phrase.demo) phrase.notes.forEach(note => event(phrase.beat+note,game.index===2?510:360,.21));
   }
   game.sounds.sort((a,b) => a.beat-b.beat);
 }
@@ -149,14 +154,23 @@ function draw(gameIndex, phrase, local, feedback, pulse) {
     box(274,167,228,105,'#799779',33);
     oval(388,169,111,21,'#536b56');
     if (hit) oval(389,169,65,8,'#c9a37b');
-    const poised = phrase ? Math.max(0,phrase.cues.filter(n=>n<=local).length) : pulse;
-    const lift = poised*7;
-    box(407,140-lift,52,53,'#f9e8c1',11);
-    face(433,160-lift,hit);
+    const relative = phrase ? local-phrase.notes[0] : 0;
+    const released = phrase && relative>=0;
+    const lift = phrase ? 38*clamp(local/phrase.notes[0]) : 5*pulse;
+    const bobs = phrase ? phrase.cues.reduce((sum,tick)=>sum+clamp(1-(local-tick)*4)*(local>=tick?1:0),0) : 0;
+    box(407,134-lift*.45-9*bobs,52,53,'#f9e8c1',11);
+    face(433,154-lift*.45-9*bobs,hit);
     const scale = phrase?.name==='Stor sky' ? 1.45:1;
-    const x = hit?326-120*lift/21:354;
-    oval(x,124-lift,26*scale,12*scale,'#fff4de');
-    oval(x+17,118-lift,15*scale,15*scale,'#fff4de');
+    const x = 354-(hit?65+120*clamp(relative):0)+(released && !hit?155*clamp(relative):0);
+    const y = 145-lift-(released?24*clamp(relative):0);
+    if (phrase && !released && !hit) {
+      box(351,y,6,169-y,'#fbf1dc',3);
+    }
+    oval(x,y,26*scale,12*scale,'#fff4de');
+    oval(x+17,y-6,15*scale,15*scale,'#fff4de');
+    if (released && relative<.18) {
+      oval(354,165,20,4,'#e5ba76');
+    }
   } else if (gameIndex===1) {
     box(0,0,800,320,'#b83c53');
     box(0,185,800,135,'#27324b');
@@ -182,21 +196,13 @@ function draw(gameIndex, phrase, local, feedback, pulse) {
     box(85,38,630,164,'#222e55',25);
     for (let i=0;i<18;i++) oval(105+(i*107)%580,53+(i*41)%110,2,2,'#d1e3ff');
     oval(420,207,270,61,'#455679');
-    if (feedback==='complete' && phrase?.name==='Nordlys') {
-      pen.save();
-      pen.translate(385,105);
-      pen.rotate(-.11);
-      oval(0,0,265,22,'#68ffbc80');
-      oval(22,-9,236,13,'#9dd8ff9a');
-      pen.restore();
-    }
-    if (feedback==='complete' && phrase?.name!=='Nordlys') {
+    if (phrase && feedback==='complete' && local>=phrase.notes.at(-1)+.16) {
       for (let i=0;i<9;i++) {
-        const x=360+i*29;
-        const y=106+(i*17)%44;
-        if (phrase.name==='Vind') oval(x,y,21,4,'#8ff4ffa0');
+        const x=363+i*28;
+        const y=96+(i*17)%48;
+        if (phrase.name==='Vind') oval(x,y,22,4,'#8ff4ff');
         else if (phrase.name==='Snø') oval(x,y,5,5,'#dceeff');
-        else box(x,y,11,5,'#ffe18b',2);
+        else oval(x,y,20,10,'#72ffd1');
       }
     }
     box(0,222,800,98,'#283758');
@@ -204,11 +210,22 @@ function draw(gameIndex, phrase, local, feedback, pulse) {
     box(249,166,77,42,'#b8e5ff',20);
     face(286,181,hit);
     box(405,236,168,30,'#101935',11);
-    const recent = phrase?.cues.some(n=>local>=n && local<n+.15);
-    box(439,hit || recent?225:208,100,25,miss?'#ff826f':'#ffbc6d',9);
-    for (let i=0;i<3;i++) oval(437+i*51,170,8,8,
-      phrase && local>=i*.5?'#84efff':'#586587');
-    if (hit) oval(490,214,70,9,'#8ff4ffa0');
+    const showing = phrase?.cues.some(n=>n<4 && local>=n && local<n+.22);
+    const ready = phrase && local>=4 && local<5;
+    const pressed = showing || feedback==='hit' ||
+      (feedback==='complete' && local<phrase.notes.at(-1)+.16);
+    const handY = pressed?221:ready?167:192;
+    const handX = showing?490:453;
+    pen.strokeStyle=showing?'#a9c8e8':'#fb995e';
+    pen.lineWidth=15;
+    pen.lineCap='round';
+    pen.beginPath();
+    pen.moveTo(showing?598:328,showing?132:214);
+    pen.lineTo(handX,handY);
+    pen.stroke();
+    oval(handX,handY,18,13,showing?'#dcefff':'#ffd0a8');
+    box(422,pressed?230:216,137,23,miss?'#ff826f':'#ffbc6d',9);
+    if (ready) oval(489,187,12,12,'#84efff');
     if (miss) box(550,207,16,22,'#ff826f',4);
   }
 }
@@ -266,8 +283,8 @@ function render(game) {
   const phrase=game.chart.find(p=>beat>=p.beat && beat<p.beat+span);
   const local=phrase?beat-phrase.beat:0;
   const first=phrase?.notes[0];
-  const turn=phrase && local>=first-(game.index===2?.65:.40);
-  setText(label,phrase?(phrase.demo?'Se og lytt':turn?'Din tur':phrase.name):'');
+  const turn=phrase && local>=(game.index===2?4:first-.40);
+  setText(label,phrase?(phrase.demo?'Se og lytt':turn?'Din tur':game.index===2?'Se og lytt':phrase.name):'');
   const expired=game.targets.find(t=>!t.hit && !t.missed && elapsed>t.at+t.window);
   if (expired) {
     expired.missed=true;
@@ -275,7 +292,7 @@ function render(game) {
     game.feedbackUntil=elapsed+.22;
     tone(game.output,audio.currentTime,145,.08,.10,'triangle',80);
   }
-  const demo=phrase?.demo && local>=first && local<first+.45;
+  const demo=phrase?.demo && phrase.notes.some(note=>local>=note && local<note+.23);
   draw(game.index,phrase,local,demo?'hit':elapsed<game.feedbackUntil?game.feedback:null,
     Math.max(0,1-(Math.max(0,beat)%1)*3));
   frame=requestAnimationFrame(()=>render(game));
@@ -296,7 +313,7 @@ function strike() {
   const complete=game.index===2 && target && game.targets
     .filter(note=>note.phrase===active).every(note=>note.hit);
   game.feedback=complete?'complete':target?'hit':'miss';
-  game.feedbackUntil=elapsed+(complete?.52:.18);
+  game.feedbackUntil=elapsed+(complete?.64:.18);
   tone(game.output,audio.currentTime,target?[360,650,950][game.index]:135,
     .085,.16,'triangle',target?[255,270,500][game.index]:65);
 }
@@ -317,7 +334,7 @@ start.addEventListener('click',async()=>{
     output.connect(audio.destination);
     run={index,level,seconds,chart,output,zero:audio.currentTime+.09,music:0,next:0,
       sounds:[],extras:0,feedbackUntil:0,targets:chart.filter(p=>!p.demo).flatMap(p=>
-        p.notes.map(n=>({phrase:p,at:(p.beat+n)*seconds,window:index===2 && !['Lyn','Nordlys'].includes(p.name)?.095:level.window})))};
+        p.notes.map(n=>({phrase:p,at:(p.beat+n)*seconds,window:level.window})))};
     const game=run;
     addCues(game);
     schedule(game);
