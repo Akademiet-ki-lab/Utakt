@@ -1,0 +1,11 @@
+header a{color:#ffdf91}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+nav button{background:#303650;color:#fff4df;padding:8px;font-size:clamp(.78rem,2.6vw,1rem);line-height:1.15}
+nav button[aria-pressed=true]{background:#ffd475;color:#242435}
+nav small{display:block;margin-top:4px;font-weight:600}
+.stage{position:relative;overflow:hidden;border-radius:20px 20px 0 0;background:#303650}
+canvas{width:100%;height:auto;display:block}
+#cue{position:absolute;top:8%;left:50%;transform:translateX(-50%);background:#20253b;color:#fff4df;padding:5px 14px;border-radius:20px;font-weight:800;white-space:nowrap}
+#cue:empty{display:none}
+#stop{margin-left:6px;background:#394261;color:white}
+progress{display:block;margin:10px auto 0;width:min(92%,420px);height:8px;accent-color:#ffd475}
