@@ -57,6 +57,33 @@ function tone(output, when, pitch, duration, volume, type='sine', end=pitch) {
   voice.stop(when+duration);
 }
 
+const teaChords = [[48,55,59,64],[45,52,55,60],[41,53,57,60],[43,53,59,62]];
+const teaMelody = [
+  [[0,72],[.5,76],[1.5,74],[2,72],[3,67]],
+  [[0,69],[1,72],[1.5,76],[2.5,79],[3,76]],
+  [[0,77],[.5,76],[1.5,72],[2,69],[3,72]],
+  [[0,71],[1,74],[2,67],[2.5,69],[3,71]],
+];
+const moonBass = [38,38,41,43,36,36,43,45];
+const moonHook = [
+  [[0,74],[.5,77],[1.5,79],[2.5,77],[3,74]],
+  [[0,72],[.5,74],[1.5,77],[2.5,81],[3,79]],
+];
+const hz = midi => 440 * 2 ** ((midi - 69) / 12);
+
+function noise(game, when, duration, volume, pitch) {
+  const source = audio.createBufferSource();
+  const filter = audio.createBiquadFilter();
+  const gain = audio.createGain();
+  source.buffer = game.drumNoise;
+  filter.type = 'highpass';
+  filter.frequency.value = pitch;
+  gain.gain.setValueAtTime(volume, when);
+  gain.gain.exponentialRampToValueAtTime(.0001, when+duration);
+  source.connect(filter).connect(gain).connect(game.output);
+  source.start(when, 0, duration);
+}
+
 function musicBeat(game, n) {
   const when = game.zero+n*game.seconds;
   const measure = Math.floor(n/4);
@@ -64,15 +91,18 @@ function musicBeat(game, n) {
   const root = [130.81,110,98,116.54][measure%4];
   const play = (offset,...voice) => tone(game.output, when+offset*game.seconds,...voice);
   if (game.index===0) {
-    const chord = [[130.81,164.81,196],[110,130.81,164.81],
-      [87.31,130.81,174.61],[98,146.83,196]][measure%4];
-    play(0,chord[0],.32,.075,'triangle');
-    chord.slice(1).forEach((pitch,i)=>play(.02+i*.035,pitch,.33,.037,'triangle'));
-    play(0,2250,.04,.015,'sine',1400);
-    if (measure%2===1 || measure<2) {
-      const melody = [[392,440,523.25,440],[329.63,392,440,0],
-        [349.23,392,440,523.25],[587.33,523.25,392,0]][measure%4][step];
-      if (melody) play(.07,melody,.39,.07);
+    const chord = teaChords[measure%4];
+    const phrase = game.chart.find(p=>p.beat===measure*4);
+    play(0,hz(chord[0]+(step===2?7:0)),step%2===0?.35:.14,.08,'triangle');
+    for (const [i,note] of chord.slice(1).entries()) {
+      play(.045+i*.035,hz(note),.26,.033,'triangle');
+    }
+    noise(game,when,step%2===0?.038:.078,step%2===0?.017:.041,step%2===0?4300:2200);
+    for (const [offset,note] of teaMelody[measure%4]) {
+      if (Math.floor(offset)===step && (!phrase || offset>phrase.notes[0]+.25)) {
+        play(offset-step,hz(note),.29,.072,'triangle');
+        play(offset-step,hz(note)*2,.075,.018);
+      }
     }
   } else if (game.index===1) {
     play(0,step%2?170:105,.12,.13,'triangle',step%2?65:42);
@@ -80,11 +110,22 @@ function musicBeat(game, n) {
     play(.5,root*[2,2.5,3,2][step],.075,.045,'sawtooth');
     if (step===3 && (measure<12 || measure>=16)) play(.25,root*4,.13,.045,'triangle');
   } else {
-    play(0,step%2===0?145:245,.13,.15,'triangle',step%2===0?43:102);
-    play(.5,2300,.025,.025,'square');
-    play(0,root*[.5,.5,.75,1][step],.14,.068,'triangle');
-    if (measure<4 || (measure%2===1 && step>=2)) {
-      play(.22,[392,523.25,587.33,523.25][step],.16,.05,'triangle');
+    const bass = moonBass[(measure%2)*4+step];
+    if (step!==1) play(0,146,.155,.17,'sine',45);
+    if (step%2===1) {
+      play(0,204,.08,.085,'triangle',112);
+      noise(game,when,.12,.15,1500);
+    }
+    noise(game,when+.5*game.seconds,.045,.058,6200);
+    play(0,hz(bass),.15,.085,'triangle');
+    if (step===0 || step===3) play(.5,hz(bass+12),.075,.041,'triangle');
+    // Keep the demonstration and response beats open for their sound cues.
+    const open = measure<4 || (measure%2===0?step<2:step===3);
+    if (open) for (const [offset,note] of moonHook[measure%2]) {
+      if (Math.floor(offset)===step) {
+        play(offset-step,hz(note),.14,.057,'square');
+        play(offset-step,hz(note-12),.18,.039,'triangle');
+      }
     }
   }
 }
@@ -336,6 +377,11 @@ start.addEventListener('click',async()=>{
       sounds:[],extras:0,feedbackUntil:0,targets:chart.filter(p=>!p.demo).flatMap(p=>
         p.notes.map(n=>({phrase:p,at:(p.beat+n)*seconds,window:level.window})))};
     const game=run;
+    if (index!==1) {
+      game.drumNoise=audio.createBuffer(1,Math.ceil(audio.sampleRate*.15),audio.sampleRate);
+      const samples=game.drumNoise.getChannelData(0);
+      for (let i=0;i<samples.length;i++) samples[i]=Math.random()*2-1;
+    }
     addCues(game);
     schedule(game);
     game.scheduler=setInterval(()=>schedule(game),25);
