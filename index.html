@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Utakt</title>
+<link rel="stylesheet" href="spill.css">
+<link rel="stylesheet" href="utakt.css">
+<script src="utakt.js" defer></script>
+</head>
+<body>
+<main>
+<header><strong>UTAKT<span>.</span></strong><a href="siste-trikk.html">Siste trikk · testbane</a></header>
+<nav aria-label="Velg minispill">
+<button data-level="0" aria-pressed="true">Pust på’n <small>80 BPM</small></button>
+<button data-level="1" aria-pressed="false">Ost på rømmen <small>116 BPM</small></button>
+<button data-level="2" aria-pressed="false">Værvarsel for månen <small>152 BPM</small></button>
+</nav>
+<section class="stage">
+<canvas width="800" height="320" aria-label="Animert minispill"></canvas>
+<div id="cue"></div>
+</section>
+<section class="panel">
+<h1 id="title">Pust på’n</h1>
+<p id="message" role="status"></p>
+<button id="start">Start runden</button>
+<button id="tap" hidden>Trykk <kbd>Mellomrom</kbd></button>
+<button id="stop" hidden>Avslutt</button>
+<p id="progress"></p>
+<progress value="0" max="1" aria-label="Fremdrift gjennom låta"></progress>
+</section>
+</main>
+</body>
+</html>

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Utakt – Siste trikk</title>
+<link rel="stylesheet" href="spill.css">
+<script src="spill.js" defer></script>
+</head>
+<body>
+<main>
+<header><strong>UTAKT<span>.</span></strong><span>Testminispill</span></header>
+<section class="scene" aria-label="En trikk ved et stoppested om kvelden">
+<div class="moon"></div><div class="buildings"></div><div class="wire"></div>
+<div class="tram" aria-hidden="true"><div class="route">17 &nbsp; SISTE TRIKK</div><div class="windows"><i></i><i></i><div class="doors"><i></i><i></i></div><i></i></div><div class="stripe"></div></div>
+<div class="platform"></div>
+<div class="stop" aria-hidden="true">T</div>
+</section>
+<section class="panel">
+<div class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<h1 id="phase">Siste trikk</h1>
+<p id="instruction" role="status">Hør bankene. Bank samme rytme når det er din tur.</p>
+<button id="start">Start runden</button>
+<button id="tap" hidden>Bank <kbd>Mellomrom</kbd></button>
+<p id="progress">30 sekunder · 4 bankemønstre</p>
+</section>
+<audio id="music" preload="auto" src="Utakt%20-%20Siste%20trikk.wav"></audio>
+</main>
+</body>
+</html>
